@@ -88,6 +88,7 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
   if (ruta.startsWith('/asistencia')) return {
     titulo: 'En asistencia',
     atajos: [
+      { texto: 'Ver y cancelar mis reservas', icono: 'bookmark-outline', ayuda: 'Arriba, en "Mis reservas", están las clases que vienen con lugar o en espera. Tocá "Cancelar reserva" (hasta que empieza la clase) o tocá la clase para verla en el calendario.' },
       { texto: 'Cambiar de mes o año', icono: 'calendar-outline', ayuda: 'Elegí "Mes" o "Año" en Período y movete con las flechas.' },
       ...(tomaLista ? [
         { texto: 'Bajar el Excel', icono: 'download-outline', ayuda: 'Tocá "Descargar Excel": un arquero por fila, un día de clase por columna (✓ = vino), con total y porcentaje.' },
