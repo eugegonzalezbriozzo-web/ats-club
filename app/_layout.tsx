@@ -123,6 +123,7 @@ function Navegacion() {
         <Stack.Screen name="calendario/index" options={{ title: 'Calendario' }} />
         <Stack.Screen name="calendario/evento" options={{ title: 'Evento' }} />
         <Stack.Screen name="calendario/asistencia" options={{ title: 'Tomar lista' }} />
+        <Stack.Screen name="calendario/reservas" options={{ title: 'Reservas' }} />
         <Stack.Screen name="asistencia" options={{ title: 'Asistencia a clases' }} />
         <Stack.Screen name="pagos/index" options={{ title: 'Mis pagos' }} />
         <Stack.Screen name="pagos/informar" options={{ title: 'Informar pago' }} />

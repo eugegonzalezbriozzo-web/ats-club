@@ -50,8 +50,17 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
       { texto: 'Clase que se repite cada semana', icono: 'repeat-outline', ayuda: 'Marcá "Se repite todas las semanas" y elegí los días (por ejemplo, martes y jueves). "Hasta" es opcional: si lo dejás vacío, sigue sin fin.' },
       { texto: 'Evento de varios días', icono: 'calendar-outline', ayuda: 'Marcá "Dura varios días seguidos" y elegí el último día (por ejemplo, un campamento de viernes a domingo). El horario vale para cada día.' },
       { texto: 'Tomar asistencia', icono: 'checkbox-outline', ayuda: 'Marcá "Tomar asistencia" (por ejemplo, en la Escuela). El día de la clase cada arquero marca "Vine", y admins y entrenadores/as toman lista.' },
+      { texto: 'Reserva de lugar con cupo', icono: 'bookmark-outline', ayuda: 'Marcá "Hay que reservar lugar" y poné cuántos lugares hay por clase. Cada arquero reserva el día que viene; si se llena, queda en lista de espera y, si alguien cancela, sube el primero con aviso.' },
       { texto: 'Publicarlo también como noticia', icono: 'newspaper-outline', ayuda: 'Marcá "Publicar también como noticia": se arma sola con cuándo, dónde y la nota. Llega un solo aviso.' },
       { texto: 'Tipo y color', icono: 'color-palette-outline', ayuda: 'El tipo es libre (Escuela, Trabajo, Práctica…). Cada tipo tiene siempre el mismo color en el calendario.' },
+    ],
+  };
+  if (ruta.startsWith('/calendario/reservas')) return {
+    titulo: 'Reservas de la clase',
+    atajos: [
+      { texto: 'Sacar a alguien', icono: 'close-circle-outline', ayuda: 'Tocá la cruz al lado del nombre. Si había lista de espera, sube el primero y le llega un aviso.' },
+      { texto: 'Anotar a alguien', icono: 'add-circle-outline', ayuda: 'Abajo, en "Anotar a alguien", tocá el nombre. Si la clase está llena, queda en la espera.' },
+      { texto: 'Ver otro día', icono: 'arrow-forward-circle-outline', ayuda: 'Con las flechas de arriba pasás a la clase anterior o a la siguiente.' },
     ],
   };
   if (ruta.startsWith('/calendario/asistencia')) return {
@@ -66,7 +75,8 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
     titulo: 'En el calendario',
     atajos: [
       { texto: 'Ver lo de un día', icono: 'calendar-outline', ayuda: 'Tocá un día del mes. Los puntitos de colores indican que hay algo (cada tipo de evento tiene su color; los torneos también aparecen).' },
-      { texto: 'Marcar que vine a la clase', icono: 'checkbox-outline', ayuda: 'El día de la clase, tocá "Marcar que vine" en la clase (el tutor/a también marca a sus menores). Solo en clases que toman asistencia.' },
+      { texto: 'Reservar lugar en una clase', icono: 'bookmark-outline', ayuda: 'En las clases con cupo, tocá "Reservar lugar" (el tutor/a también reserva por sus menores). Podés cancelar hasta que empieza. Si está llena, anotate en la espera: si se libera un lugar, te avisamos.' },
+      { texto: 'Marcar que vine a la clase', icono: 'checkbox-outline', ayuda: 'El día de la clase, tocá "Marcar que vine" en la clase (el tutor/a también marca a sus menores). Solo en clases que toman asistencia; si la clase pide reserva, solo si tenías lugar.' },
       { texto: 'Ver mi asistencia', icono: 'stats-chart-outline', ir: '/asistencia' },
       ...(tomaLista ? [{ texto: 'Tomar lista', icono: 'list-outline', ayuda: 'En la clase, tocá "Tomar lista" y marcá a los que vinieron. Podés corregir clases anteriores.' }] : []),
       ...(esAdmin ? [

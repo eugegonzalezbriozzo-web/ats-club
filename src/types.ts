@@ -440,6 +440,9 @@ export interface Evento {
   noticiaId: string | null;
   /** Se toma asistencia (clases de la escuela, por ejemplo). */
   asistencia: boolean;
+  /** Hay que reservar lugar (con cupo por día; si se llena, lista de espera). */
+  reserva: boolean;
+  cupo: number | null;
   creadoEl: string;
 }
 export type DatosEvento = Omit<Evento, 'id' | 'clubId' | 'creadoEl' | 'sinFechas' | 'noticiaId'>;

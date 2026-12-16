@@ -24,7 +24,7 @@ function EventoForm() {
   const { id, fecha } = useLocalSearchParams<{ id?: string; fecha?: string }>();
   const [d, setD] = useState<DatosEvento | null>(id ? null : {
     titulo: '', tipo: '', fecha: fecha && fecha >= hoyISO() ? fecha : hoyISO(), horaInicio: '', horaFin: '',
-    lugar: '', nota: '', diasSemana: [], hasta: '', audiencia: 'todos', asistencia: false,
+    lugar: '', nota: '', diasSemana: [], hasta: '', audiencia: 'todos', asistencia: false, reserva: false, cupo: null,
   });
   const [repite, setRepite] = useState(false);
   const [variosDias, setVariosDias] = useState(false);
@@ -165,6 +165,17 @@ function EventoForm() {
               ? 'El día de la clase cada arquero marca "Vine" (el tutor/a, por sus menores). Admins y entrenadores/as toman lista y corrigen días anteriores.'
               : 'Para clases de la escuela, por ejemplo.'}
           </Txt>
+          <Check label="Hay que reservar lugar" valor={d.reserva} onChange={(v) => setD((x) => (x ? { ...x, reserva: v, cupo: v ? x.cupo ?? 10 : x.cupo } : x))} />
+          {d.reserva ? (
+            <>
+              <Campo label="Lugares por clase (cupo) *" value={d.cupo ? String(d.cupo) : ''} keyboardType="number-pad" maxLength={3}
+                onChangeText={(v) => set('cupo')(v.replace(/\D/g, '') ? Number(v.replace(/\D/g, '')) : null)} />
+              <Txt muted style={{ fontSize: 13, marginTop: -6 }}>
+                Cada arquero reserva su lugar para el día que viene (cualquier fecha) y puede cancelar hasta que empieza la clase. Si se llena, queda en lista de espera: cuando alguien cancela, sube el primero y le avisamos.
+                {d.asistencia ? ' "Vine" lo marcan solo los que tenían lugar (vos podés anotar a cualquiera al tomar lista).' : ''}
+              </Txt>
+            </>
+          ) : null}
         </>
       ) : null}
 

@@ -88,6 +88,7 @@ function FormNoticia() {
     const datosEv: DatosEvento | null = conCal && !repite ? {
       titulo, tipo: evento?.tipo ?? '', fecha: calFecha, horaInicio: calDesde.trim(), horaFin: calHasta.trim(), lugar: calLugar,
       nota: evento?.nota ?? '', diasSemana: [], hasta: calUltimo > calFecha ? calUltimo : '', audiencia, asistencia: evento?.asistencia ?? false,
+      reserva: evento?.reserva ?? false, cupo: evento?.cupo ?? null,
     } : null;
     if (datosEv) {
       // Revisamos el evento antes de publicar, para no dejar la noticia a medias.

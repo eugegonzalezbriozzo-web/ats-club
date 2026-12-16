@@ -28,6 +28,8 @@ function TomarLista() {
   const [vinieron, setVinieron] = useState<Set<string> | null>(null);
   const [marcando, setMarcando] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  // Con reserva de lugar: el orden de la fila de ese día (los primeros "cupo" tenían lugar).
+  const [fila, setFila] = useState<string[]>([]);
 
   useFocusEffect(useCallback(() => {
     if (!club) return;
@@ -48,6 +50,8 @@ function TomarLista() {
     repo.listarAsistencias(club.id, { eventoId: ev.id, desde: diaOk, hasta: diaOk })
       .then((as) => setVinieron(new Set(as.map((a) => a.arqueroId))))
       .catch(() => setVinieron(new Set()));
+    if (ev.reserva) repo.listarReservas(ev, diaOk).then((r) => setFila(r.map((x) => x.arqueroId))).catch(() => setFila([]));
+    else setFila([]);
   }, [club, ev, diaOk]);
 
   if (!repo.tomaLista(usuario, esAdmin)) return <Pantalla><Vacio texto="Solo admins y entrenadores/as toman lista." /></Pantalla>;
@@ -57,7 +61,11 @@ function TomarLista() {
 
   const iOk = dias.indexOf(diaOk);
   const texto = q.trim().toLowerCase();
-  const visibles = lista.filter((a) => !texto || `${a.nombre} ${a.apellido} ${a.alias}`.toLowerCase().includes(texto));
+  const lugar = (id: string) => fila.indexOf(id) + 1; // 0 = no reservó
+  const cupo = ev.cupo ?? 0;
+  const visibles = lista.filter((a) => !texto || `${a.nombre} ${a.apellido} ${a.alias}`.toLowerCase().includes(texto))
+    // Con reserva: primero los que tenían lugar (en orden), después la espera y al final el resto.
+    .sort((a, b) => (ev.reserva ? (lugar(a.id) || 9999) - (lugar(b.id) || 9999) : 0));
   const n = vinieron ? lista.filter((a) => vinieron.has(a.id)).length : 0;
 
   const tocar = async (a: ArqueroLista) => {
@@ -89,7 +97,7 @@ function TomarLista() {
         </Pressable>
       </View>
       <Txt muted style={{ textAlign: 'center' }}>
-        {vinieron ? `Vinieron ${n} de ${lista.length}` : 'Cargando…'} · tocá un nombre para marcarlo
+        {vinieron ? `Vinieron ${n} de ${ev.reserva ? `${Math.min(fila.length, cupo)} con lugar` : lista.length}` : 'Cargando…'} · tocá un nombre para marcarlo
       </Txt>
 
       {lista.length > 10 ? <Campo label="Buscar" value={q} onChangeText={setQ} placeholder="Nombre o apellido" /> : null}
@@ -108,6 +116,7 @@ function TomarLista() {
                 <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{a.apellido}, {a.nombre}</Text>
                 {a.alias ? <Txt muted style={{ fontSize: 13 }}>{a.alias}</Txt> : null}
               </View>
+              {ev.reserva && lugar(a.id) ? <Chip texto={lugar(a.id) <= cupo ? 'Reservó' : 'En espera'} relleno={lugar(a.id) <= cupo} /> : null}
               {a.menor ? <Chip texto="Menor" /> : null}
             </Pressable>
           );

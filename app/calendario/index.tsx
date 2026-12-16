@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAuth } from '../../src/auth';
 import { DIAS_CORTOS, MESES, Ocurrencia, aISO, diaSemana, ocurrencias, semanasDelMes, sumarDias } from '../../src/calendario';
@@ -36,6 +36,9 @@ function Calendario() {
   const [vinimos, setVinimos] = useState<Set<string>>(new Set());
   const [marcando, setMarcando] = useState<string | null>(null);
   const claveA = (eventoId: string, dia: string, arqueroId: string) => `${eventoId}|${dia}|${arqueroId}`;
+  // Reservas de lugar: cuántos hay en cada clase y en qué lugar de la fila estamos yo y mis menores.
+  const [reservas, setReservas] = useState<repo.EstadoReservas>(new Map());
+  const [verReservas, setVerReservas] = useState(0);
 
   const cargar = useCallback(() => {
     if (!club) return;
@@ -69,6 +72,19 @@ function Calendario() {
   };
   useFocusEffect(cargar);
 
+  const reservar = async (ev: Evento, dia: string, p: Usuario, si: boolean) => {
+    const k = `r|${claveA(ev.id, dia, p.id)}`;
+    setMarcando(k);
+    try {
+      await repo.reservarLugar(ev, dia, p.id, si);
+      setVerReservas((n) => n + 1);
+    } catch (e) {
+      await avisar(si ? 'No se pudo reservar' : 'No se pudo cancelar', (e as Error).message);
+    } finally {
+      setMarcando(null);
+    }
+  };
+
   const semanas = useMemo(() => semanasDelMes(mes.a, mes.m), [mes]);
   const delMes = useMemo(
     () => (eventos ? ocurrencias(eventos, torneos, semanas[0][0], semanas[5][6], true) : []),
@@ -83,6 +99,13 @@ function Calendario() {
     () => (eventos ? ocurrencias(eventos, torneos, hoy, sumarDias(hoy, 30)).slice(0, 15) : []),
     [eventos, torneos, hoy],
   );
+  const hayReservas = !!eventos?.some((e) => e.reserva);
+  const rDesde = semanas[0][0] < hoy ? semanas[0][0] : hoy;
+  const rHasta = semanas[5][6] > sumarDias(hoy, 30) ? semanas[5][6] : sumarDias(hoy, 30);
+  useEffect(() => {
+    if (!club || !hayReservas) return;
+    repo.estadoReservas(club.id, rDesde, rHasta).then(setReservas).catch(() => {});
+  }, [club, hayReservas, rDesde, rHasta, verReservas]);
 
   if (!club) return null;
   if (!eventos) return <Cargando />;
@@ -93,6 +116,71 @@ function Calendario() {
     ? ocurrencias(eventos, torneos, elegido, elegido, true) : []);
 
   const accion = async (f: () => Promise<void>) => { await f(); setAbierto(null); cargar(); };
+
+  const conLugar = (ev: Evento, dia: string, id: string) => {
+    const pos = reservas.get(`${ev.id}|${dia}`)?.mias.get(id);
+    return pos !== undefined && pos <= (ev.cupo ?? 0);
+  };
+
+  /** Lugares de la clase y, para mí y mis menores: reservar, cancelar o anotarse en la espera. */
+  const BloqueReserva = ({ ev, dia }: { ev: Evento; dia: string }) => {
+    const cupo = ev.cupo ?? 0;
+    const r = reservas.get(`${ev.id}|${dia}`);
+    const total = r?.total ?? 0;
+    const espera = Math.max(0, total - cupo);
+    const libres = Math.max(0, cupo - total);
+    const empezo = repo.claseEmpezo(ev, dia);
+    const VERDE = '#2E9E5B';
+    return (
+      <View style={{ gap: 6, marginTop: 4 }}>
+        <Text style={{ color: libres ? t.muted : t.accent, fontWeight: '700', fontSize: 13 }}>
+          {libres ? `Quedan ${libres} de ${cupo} lugares` : `Clase completa (${cupo} lugares)`}{espera ? ` · ${espera} en espera` : ''}
+        </Text>
+        {mios.map((p) => {
+          const yo = p.id === usuario?.id;
+          const nombre = p.alias || p.nombre;
+          const pos = r?.mias.get(p.id);
+          const k = `r|${claveA(ev.id, dia, p.id)}`;
+          const ocupado = marcando === k;
+          if (pos !== undefined) {
+            const tiene = pos <= cupo;
+            return (
+              <View key={p.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: tiene ? VERDE : t.chip }}>
+                  <Ionicons name={tiene ? 'checkmark-circle' : 'time-outline'} size={17} color={tiene ? '#fff' : t.text} />
+                  <Text style={{ color: tiene ? '#fff' : t.text, fontWeight: '700', fontSize: 14 }}>
+                    {tiene ? (yo ? 'Tenés lugar' : `${nombre} tiene lugar`) : `${yo ? 'Estás' : `${nombre} está`} en espera (n.º ${pos - cupo})`}
+                  </Text>
+                </View>
+                {!empezo ? (
+                  <Text accessibilityRole="button" disabled={ocupado} onPress={() => reservar(ev, dia, p, false)}
+                    style={{ color: t.accent, fontWeight: '700', fontSize: 14, opacity: ocupado ? 0.5 : 1 }}>
+                    {tiene ? 'Cancelar reserva' : 'Salir de la espera'}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          }
+          if (empezo) return null;
+          return (
+            <Pressable key={p.id} accessibilityRole="button" disabled={ocupado} onPress={() => reservar(ev, dia, p, true)}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 20,
+                borderWidth: 1.5, borderColor: t.accent, opacity: ocupado ? 0.6 : 1 }}>
+              <Ionicons name={libres ? 'bookmark-outline' : 'hourglass-outline'} size={17} color={t.accent} />
+              <Text style={{ color: t.accent, fontWeight: '700', fontSize: 14 }}>
+                {libres ? (yo ? 'Reservar lugar' : `Reservar para ${nombre}`) : (yo ? 'Anotarme en la espera' : `Anotar a ${nombre} en la espera`)}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {staff ? (
+          <Text accessibilityRole="button" onPress={() => router.push(`/calendario/reservas?id=${ev.id}&dia=${dia}`)} style={{ color: t.accent, fontWeight: '700', fontSize: 14 }}>
+            Ver reservas
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   const Tarjeta = ({ o, conDia }: { o: Ocurrencia; conDia?: boolean }) => {
     const color = o.color || t.accent;
@@ -117,11 +205,14 @@ function Calendario() {
             {[conDia ? `${DIAS_CORTOS[diaSemana(o.dia)]} ${o.dia.slice(8, 10)}/${o.dia.slice(5, 7)}` : null, o.hora, o.lugar].filter(Boolean).join(' · ') || 'Todo el día'}
           </Txt>
           {aud ? <View style={{ flexDirection: 'row' }}><Chip texto={aud === 'Comisión' ? 'Solo comisión' : `Para ${aud.toLowerCase()}`} /></View> : null}
+          {ev?.reserva && !o.suspendido && tieneModulo(club, 'asistencia') ? (
+            <BloqueReserva ev={ev} dia={o.dia} />
+          ) : null}
           {ev?.asistencia && !o.suspendido && tieneModulo(club, 'asistencia') ? (
             <View style={{ gap: 6, marginTop: 4 }}>
               {o.dia === hoy && mios.length ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {mios.map((p) => {
+                  {mios.filter((p) => !ev.reserva || conLugar(ev, o.dia, p.id) || vinimos.has(claveA(ev.id, o.dia, p.id))).map((p) => {
                     const yo = p.id === usuario?.id;
                     const k = claveA(ev.id, o.dia, p.id);
                     const vino = vinimos.has(k);
@@ -148,7 +239,7 @@ function Calendario() {
                   </Text>
                 ) : null;
               })() : (
-                <Txt muted style={{ fontSize: 12 }}>Se toma asistencia{mios.length ? ': el día de la clase marcás "Vine".' : '.'}</Txt>
+                <Txt muted style={{ fontSize: 12 }}>Se toma asistencia{mios.length ? `: el día de la clase marcás "Vine"${ev.reserva ? ' (si tenés lugar reservado)' : ''}.` : '.'}</Txt>
               )}
               {staff && o.dia <= hoy ? (
                 <Text accessibilityRole="button" onPress={() => router.push(`/calendario/asistencia?id=${ev.id}&dia=${o.dia}`)}

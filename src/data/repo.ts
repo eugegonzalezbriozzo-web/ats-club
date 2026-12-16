@@ -1914,7 +1914,7 @@ function aEvento(e: any): Evento {
     id: e.id, clubId: e.club_id, titulo: e.titulo, tipo: e.tipo, fecha: e.fecha,
     horaInicio: hhmm(e.hora_inicio), horaFin: hhmm(e.hora_fin), lugar: e.lugar ?? '', nota: e.nota ?? '',
     diasSemana: e.dias_semana ?? [], hasta: e.hasta ?? '', sinFechas: e.sin_fechas ?? [], audiencia: e.audiencia,
-    noticiaId: e.noticia_id ?? null, asistencia: !!e.asistencia, creadoEl: e.creado_el,
+    noticiaId: e.noticia_id ?? null, asistencia: !!e.asistencia, reserva: !!e.reserva, cupo: e.cupo ?? null, creadoEl: e.creado_el,
   };
 }
 
@@ -1934,6 +1934,7 @@ export function validarEvento(d: DatosEvento) {
   if (d.horaFin && !d.horaInicio) throw new ErrorApp('Si ponés hora de fin, poné también la de inicio.');
   if (d.horaInicio && d.horaFin && d.horaFin.padStart(5, '0') <= d.horaInicio.padStart(5, '0')) throw new ErrorApp('La hora de fin tiene que ser después de la de inicio.');
   if (d.hasta && d.hasta < d.fecha) throw new ErrorApp(d.diasSemana.length ? 'La repetición tiene que terminar después de que empieza.' : 'El último día tiene que ser después del primero.');
+  if (d.reserva && !(Number(d.cupo) >= 1 && Number(d.cupo) <= 500)) throw new ErrorApp('Poné cuántos lugares hay por clase (el cupo).');
 }
 const filaEvento = (d: DatosEvento) => ({
   titulo: d.titulo.trim(), tipo: d.tipo, fecha: d.fecha,
@@ -1942,6 +1943,7 @@ const filaEvento = (d: DatosEvento) => ({
   // hasta: fin de la repetición semanal, o último día de un evento de varios días seguidos.
   dias_semana: d.diasSemana, hasta: d.hasta && (d.diasSemana.length || d.hasta > d.fecha) ? d.hasta : null, audiencia: d.audiencia,
   asistencia: !!d.asistencia,
+  reserva: !!d.reserva, cupo: d.reserva ? Math.round(Number(d.cupo)) : null,
 });
 
 /** Texto de la noticia armada desde un evento: cuándo, dónde y la nota. */
@@ -2085,6 +2087,56 @@ export async function borrarPrestamo(prestamoId: string): Promise<void> {
   if (error) fallo(error);
 }
 
+
+// ---------- Reserva de lugar en clases ----------
+// Los primeros "cupo" que reservaron tienen lugar; el resto queda en lista de espera (en orden).
+// Se reserva cualquier fecha futura y se cancela hasta que empieza la clase. Las reglas las controla la base (puede_reservar).
+
+export type EstadoReservas = Map<string, { total: number; mias: Map<string, number> }>; // clave `${eventoId}|${dia}`; mias: arquero → lugar en la fila
+
+/** Cuántos reservaron cada clase entre dos fechas y, para mí y mis menores, en qué lugar de la fila estamos. */
+export async function estadoReservas(clubId: string, desde: string, hasta: string): Promise<EstadoReservas> {
+  const { data, error } = await supabase.rpc('estado_reservas', { p_club: clubId, p_desde: desde, p_hasta: hasta });
+  if (error) fallo(error);
+  const m: EstadoReservas = new Map();
+  for (const r of (data ?? []) as any[]) {
+    const k = `${r.evento_id}|${r.dia}`;
+    const x = m.get(k) ?? { total: Number(r.total) || 0, mias: new Map<string, number>() };
+    if (r.arquero_id) x.mias.set(r.arquero_id, Number(r.posicion));
+    m.set(k, x);
+  }
+  return m;
+}
+
+/** ¿Ya empezó la clase de ese día? (sin hora: empieza a las 00:00) */
+export function claseEmpezo(ev: Evento, dia: string): boolean {
+  const ahora = new Date();
+  const hoy = hoyISO();
+  if (dia !== hoy) return dia < hoy;
+  if (!ev.horaInicio) return true;
+  const [h, mi] = ev.horaInicio.split(':').map(Number);
+  return ahora.getHours() * 60 + ahora.getMinutes() >= h * 60 + mi;
+}
+
+/** Reserva (si = true) o cancela el lugar de un arquero en una clase. */
+export async function reservarLugar(ev: Evento, dia: string, arqueroId: string, si: boolean) {
+  if (si) {
+    const yo = (await supabase.auth.getUser()).data.user?.id;
+    const { error } = await supabase.from('reservas').insert({ evento_id: ev.id, dia, arquero_id: arqueroId, club_id: ev.clubId, creado_por: yo });
+    if (error && error.code !== '23505') fallo(error, 'No se pudo reservar. Si la clase ya empezó, ya no se puede.');
+  } else {
+    const { error } = await supabase.from('reservas').delete().eq('evento_id', ev.id).eq('dia', dia).eq('arquero_id', arqueroId);
+    if (error) fallo(error, 'No se pudo cancelar.');
+  }
+}
+
+/** Admins y entrenadores/as: quiénes reservaron una clase, en orden (los primeros "cupo" tienen lugar). */
+export async function listarReservas(ev: Evento, dia: string): Promise<{ arqueroId: string; creadoEl: string }[]> {
+  const { data, error } = await supabase.from('reservas').select('arquero_id, creado_el').eq('evento_id', ev.id).eq('dia', dia)
+    .order('creado_el').order('arquero_id');
+  if (error) fallo(error);
+  return (data ?? []).map((r: any) => ({ arqueroId: r.arquero_id, creadoEl: r.creado_el }));
+}
 
 // ---------- Asistencia a clases ----------
 // El arquero (o su tutor/a) marca "Vine" el día de la clase; admins y entrenadores/as marcan o corrigen cualquier día que ya pasó.
