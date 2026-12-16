@@ -123,7 +123,8 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
     atajos: [
       { texto: 'Revisar comprobantes', icono: 'document-text-outline', ayuda: 'En "En revisión", tocá el pago, mirá el comprobante y aprobalo o rechazalo (con motivo). Al socio le llega un aviso.' },
       { texto: 'Ver quién debe', icono: 'alert-circle-outline', ayuda: 'En "Cuotas" ves quién está al día y quién debe, con los meses.' },
-      { texto: 'Tipos de cuota y cuentas', icono: 'settings-outline', ir: '/gestion/cuotas' },
+      { texto: 'Pagos únicos (matrícula, federación)', icono: 'ribbon-outline', ayuda: 'En "Pagos únicos" ves quién pagó y quién no. Se cargan en "Cuentas, cuotas y pagos" → "Agregar cuota o pago único", eligiendo "Pago único".' },
+      { texto: 'Cuotas, pagos únicos y cuentas', icono: 'settings-outline', ir: '/gestion/cuotas' },
       { texto: 'Registrar un pago en efectivo', icono: 'cash-outline', ayuda: 'En Pagos tocá "Registrar pago": lo cargás vos por el socio.' },
     ],
   };
@@ -131,6 +132,7 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
     titulo: 'En pagos',
     atajos: [
       { texto: 'Informar un pago', icono: 'cash-outline', ir: '/pagos/informar' },
+      { texto: 'Pagos únicos', icono: 'ribbon-outline', ayuda: 'Si el club cargó un pago único (por ejemplo, la matrícula de federación), aparece en Mis pagos con su botón "Informar pago". Si dice "Opcional", lo pagás solo si querés.' },
       { texto: '¿Cómo pago?', icono: 'help-circle-outline', ayuda: 'Transferí a la cuenta del club que aparece al informar el pago, y después subí el comprobante. Un admin lo revisa y te avisa.' },
     ],
   };
@@ -205,9 +207,10 @@ export function atajosPara(ruta: string, { esAdmin, esTutor, tomaLista = esAdmin
 export const PREGUNTAS: Pregunta[] = [
   // ---- Para todos ----
   { p: '¿Cómo me inscribo a un torneo?', r: 'En Inicio, en "Torneos", tocá el torneo y después "Inscribirme". Tus datos de arquero se completan solos con los de tu perfil; si para ese torneo usás otro arco o categoría, lo cambiás ahí. Mientras esté abierta, la podés editar.' },
-  { p: '¿Cómo informo un pago?', r: 'Más → Mis pagos → Informar un pago. Elegís qué pagaste (cuota, inscripción u otro), cargás el monto y subís el comprobante. Un admin lo revisa y te llega un aviso.', modulo: 'pagos' },
+  { p: '¿Cómo informo un pago?', r: 'Más → Mis pagos → Informar un pago. Elegís qué pagaste (cuota, pago único, inscripción u otro), cargás el monto y subís el comprobante. Un admin lo revisa y te llega un aviso.', modulo: 'pagos' },
   { p: '¿Cómo inscribo a mi hijo/a o a un menor a cargo?', r: 'Primero sumalo en Mi perfil → Menores a cargo (el club lo aprueba). Después, al tocar "Inscribirme" en un torneo, elegís a quién inscribir. También podés informar sus pagos y marcar su asistencia.' },
-  { p: '¿Cómo marco la asistencia a una clase?', r: 'El día de la clase, abrí el Calendario y en la clase tocá "Marcar que vine". Si sos tutor/a, aparece un botón por cada menor a cargo. Solo se puede ese mismo día; si te olvidaste, pedíselo al entrenador/a o a un admin. Tu resumen está en Más → Asistencia a clases.', modulo: 'asistencia' },
+  { p: '¿Cómo reservo lugar en una clase?', r: 'En el Calendario, en la clase, tocá "Reservar lugar" (el tutor/a también reserva por sus menores). Ves cuántos lugares quedan. Podés reservar cualquier fecha y cancelar hasta que empieza. Si está llena, tocá "Anotarme en la espera": si alguien cancela, subís solo y te llega un aviso.', modulo: 'asistencia' },
+  { p: '¿Cómo marco la asistencia a una clase?', r: 'El día de la clase, abrí el Calendario y en la clase tocá "Marcar que vine". Si sos tutor/a, aparece un botón por cada menor a cargo. Solo se puede ese mismo día y, si la clase pide reserva, solo si tenías lugar; si te olvidaste, pedíselo al entrenador/a o a un admin. Tu resumen está en Más → Asistencia a clases.', modulo: 'asistencia' },
   { p: '¿Cómo respondo una encuesta?', r: 'En Noticias, abrí la publicación y elegí tu respuesta (en "¿Venís?": Voy, No voy o Tal vez). Podés cambiarla hasta que cierre. En Más → Noticias ves cuántas te faltan.', modulo: 'noticias' },
   { p: '¿Cómo cargo mis datos de arquero?', r: 'Mi perfil → Datos de arquero. Convencional: arco, división y categoría. Adaptado: clase (W1, Open, Visually Impaired) y categoría. También federado y mano.' },
   { p: '¿Qué hay en el calendario?', r: 'Clases, prácticas, trabajos, reuniones, salidas y los torneos. Cada tipo tiene su color. Si un día se suspende (por ejemplo, un feriado), aparece tachado y te llega un aviso.', modulo: 'calendario' },
@@ -223,12 +226,13 @@ export const PREGUNTAS: Pregunta[] = [
   { p: '¿Cómo apruebo a un socio nuevo?', r: 'Más → Solicitudes. Ahí aparecen las cuentas nuevas y los pedidos de baja. También te llega una notificación.', soloAdmin: true },
   { p: '¿Cómo sumo socios al club?', r: 'Más → Link del club: compartilo por WhatsApp. Quien entra se registra y queda pendiente hasta que un admin lo apruebe.', soloAdmin: true },
   { p: '¿Cómo tomo lista?', r: 'En el Calendario tocá "Tomar lista" en la clase y marcá a los que vinieron. Con las flechas pasás a clases anteriores para corregir. En Más → Asistencia a clases ves el resumen y bajás el Excel. Pueden tomar lista los admins y los entrenadores/as.', paraLista: true, modulo: 'asistencia' },
+  { p: '¿Cómo pongo cupo a una clase?', r: 'Calendario → editá la clase → tildá "Hay que reservar lugar" y poné los lugares por clase. Para ver quién reservó, tocá "Ver reservas" en la clase: ahí sacás o anotás a alguien y ves la lista de espera (los entrenadores/as también).', soloAdmin: true, modulo: 'asistencia' },
   { p: '¿Cómo hago entrenador/a a alguien?', r: 'En Arqueros, abrí a la persona y en "Funciones en el club" marcá Entrenador/a. Desde ese momento puede tomar lista y ver la asistencia de todos.', soloAdmin: true },
   { p: '¿Cómo hago admin a alguien?', r: 'Más → Socios y roles: elegí "Admin" en la persona. Puede haber varios admins.', soloAdmin: true },
   { p: '¿Cómo creo un torneo?', r: 'Más → Torneos e inscriptos → Nuevo torneo. Cargás fechas (puede durar varios días), cuándo abre y cierra la inscripción, notas y la invitación en PDF o link. A los socios les llega un aviso.', soloAdmin: true },
   { p: '¿Cómo cargo una clase que se repite?', r: 'Calendario → Nuevo evento → "Se repite todas las semanas" y elegí los días. Marcá "Tomar asistencia" si querés lista. Para un feriado, tocá la clase ese día → "Suspender solo este día".', soloAdmin: true, modulo: 'calendario' },
   { p: '¿Cómo publico algo en noticias y calendario a la vez?', r: 'Al crear el evento marcá "Publicar también como noticia", o al escribir la noticia tocá "Agregar al calendario". Se carga una vez y llega un solo aviso.', soloAdmin: true, modulo: 'noticias' },
-  { p: '¿Cómo manejo las cuotas?', r: 'Más → Pagos: revisás comprobantes (aprobar o rechazar), ves quién debe y bajás el Excel. Los tipos de cuota, montos y cuentas para transferir se configuran en Pagos → Cuentas y cuotas.', soloAdmin: true, modulo: 'pagos' },
-  { p: '¿Cómo cambio el logo o los datos del club?', r: 'Más → Datos del club: logo, teléfono, email, Instagram, Facebook y TikTok. Se ven en Más y en el encabezado.', soloAdmin: true },
+  { p: '¿Cómo manejo las cuotas?', r: 'Más → Pagos: revisás comprobantes (aprobar o rechazar), ves quién debe y bajás el Excel. Las cuotas mensuales, los pagos únicos (como la matrícula de federación) y las cuentas para transferir se configuran en Pagos → Cuentas, cuotas y pagos.', soloAdmin: true, modulo: 'pagos' },
+  { p: '¿Cómo cambio el logo o los datos del club?', r: 'Más → Datos del club: logo, teléfono, email, Instagram, Facebook y TikTok. Se ven en Más y en el encabezado, y el logo es también el ícono de la app instalada. El nombre, la sigla y los colores los cambia ATS: escribinos.', soloAdmin: true },
   { p: '¿Qué Excel puedo bajar?', r: 'Inscriptos de un torneo, respuestas de una encuesta, pagos y cuotas, inventario y asistencia a clases.', soloAdmin: true },
 ];
